@@ -626,7 +626,12 @@ function applyCustomTexts(texts, artworks) {
   if (artworks) {
     if (artworks.heroImg) {
       const heroImg = document.querySelector(".hero-art-image-wrapper img");
-      if (heroImg) heroImg.src = artworks.heroImg;
+      if (heroImg) {
+        heroImg.addEventListener("error", () => {
+          heroImg.src = "assets/ukiyo-e/samurai-hero.jpg";
+        }, { once: true });
+        heroImg.src = artworks.heroImg;
+      }
     }
     if (artworks.manifestoImg) {
       const manImg = document.querySelector(".manifesto-art-image img");
