@@ -3,7 +3,6 @@
  * Vanilla JS: scroll narrative, carousels, lightbox, 3D netsuke, reveals
  */
 
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const prefersContrast = window.matchMedia("(prefers-contrast: more)").matches;
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
@@ -38,7 +37,7 @@ function updateScrollNarrative() {
   const globalProgress = totalScroll > 0 ? window.scrollY / totalScroll : 0;
 
   /* ── Hero netsuke parallax ── */
-  if (heroNetsuke && !prefersReducedMotion && !isCompact) {
+  if (heroNetsuke && !isCompact) {
     const heroRect = heroNetsuke.closest(".hero")?.getBoundingClientRect();
     if (heroRect) {
       const heroProgress = clamp(-heroRect.top / Math.max(heroRect.height, viewportHeight));
@@ -71,7 +70,7 @@ function updateScrollNarrative() {
 
     scene.style.setProperty("--scene-progress", progress.toFixed(4));
 
-    if (!prefersReducedMotion && !isCompact) {
+    if (!isCompact) {
       const parallaxEl = scene.querySelector("[data-parallax]");
       if (parallaxEl) {
         const centered = progress - 0.5;
@@ -156,7 +155,7 @@ const revealObserver = new IntersectionObserver(
 document.querySelectorAll(".reveal, .reveal-stagger, .manifesto-line, .manifesto-seal, .contact-seal").forEach((el) => revealObserver.observe(el));
 
 /* ── Interactive Woodblock Art Mount Tilt ── */
-if (!prefersReducedMotion && window.matchMedia("(hover: hover)").matches) {
+if (window.matchMedia("(hover: hover)").matches) {
   const tiltMounts = document.querySelectorAll(".hero-art-mount, .manifesto-art-frame, .contact-art-frame");
   tiltMounts.forEach((mount) => {
     mount.addEventListener("mousemove", (e) => {
@@ -423,308 +422,6 @@ if (navToggle && navPrimary) {
       navPrimary.classList.remove("is-open");
     }
   });
-}
-
-/* ================================================================
-   3D NETSUKE (Three.js)
-   ================================================================ */
-
-async function initNetsuke() {
-  const canvas = document.getElementById("netsuke-canvas");
-  const fallback = document.querySelector(".netsuke-fallback");
-  if (!canvas) return;
-
-  try {
-    const THREE = await import("three");
-    const { mergeGeometries } = await import("three/addons/utils/BufferGeometryUtils.js");
-
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance"
-    });
-
-    const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
-    renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
-    camera.position.set(0, 0, 3.5);
-
-    /* ── Geometry: Netsuke form ── */
-    const createNetsukeGeometry = () => {
-      const geometries = [];
-
-      // Main body - organic pebble form
-      const bodyGeo = new THREE.SphereGeometry(1, 64, 48);
-      const positions = bodyGeo.attributes.position;
-      for (let i = 0; i < positions.count; i++) {
-        const x = positions.getX(i);
-        const y = positions.getY(i);
-        const z = positions.getZ(i);
-        const r = Math.sqrt(x*x + y*y + z*z);
-        const noise = Math.sin(x * 7) * 0.04 + Math.sin(y * 5) * 0.03 + Math.sin(z * 6) * 0.02;
-        const stretch = 1 + y * 0.15;
-        positions.setXYZ(i, x * (1 + noise) * stretch, y * stretch * 1.1, z * (1 + noise));
-      }
-      bodyGeo.computeVertexNormals();
-      geometries.push(bodyGeo);
-
-      // Hole through center (himotoshi)
-      const holeGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.5, 32);
-      holeGeo.rotateX(Math.PI / 2);
-      geometries.push(holeGeo);
-
-      // Seal mark on front
-      const sealGeo = new THREE.CircleGeometry(0.28, 32);
-      sealGeo.translate(0, 0, 1.02);
-      geometries.push(sealGeo);
-
-      // Base rim
-      const rimGeo = new THREE.TorusGeometry(1.05, 0.03, 16, 64);
-      rimGeo.rotateX(Math.PI / 2);
-      rimGeo.translate(0, -1.1, 0);
-      geometries.push(rimGeo);
-
-      return mergeGeometries(geometries, false);
-    };
-
-    const geometry = createNetsukeGeometry();
-    geometry.computeBoundingSphere();
-
-    /* ── Materials ── */
-    const paperColor = new THREE.Color(0xE9E3D4);
-    const indigoColor = new THREE.Color(0x263B68);
-    const vermilionColor = new THREE.Color(0xB51225);
-    const bodyColor = new THREE.Color(0xC8B8A0); // warmer, slightly darker paper tone
-
-    const bodyMaterial = new THREE.MeshPhysicalMaterial({
-      color: bodyColor,
-      roughness: 0.75,
-      metalness: 0.0,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.3,
-      sheen: 0.4,
-      sheenColor: new THREE.Color(0xE8DCC8),
-    });
-
-    const indigoMaterial = new THREE.MeshPhysicalMaterial({
-      color: indigoColor,
-      roughness: 0.6,
-      metalness: 0.1,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.2,
-    });
-
-    const vermilionMaterial = new THREE.MeshPhysicalMaterial({
-      color: vermilionColor,
-      roughness: 0.4,
-      metalness: 0.0,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.1,
-      emissive: vermilionColor.clone().multiplyScalar(0.05),
-    });
-
-    const holeMaterial = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x1A1A18),
-      roughness: 0.9,
-      metalness: 0.0,
-    });
-
-    /* ── Mesh groups ── */
-    const netsuke = new THREE.Group();
-
-    const bodyMesh = new THREE.Mesh(geometry, bodyMaterial);
-    netsuke.add(bodyMesh);
-
-    // We'll use material indices for different parts
-    // For simplicity, using separate geometries for seal and hole
-    const sealMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(0.28, 32),
-      vermilionMaterial
-    );
-    sealMesh.position.z = 1.021;
-    sealMesh.renderOrder = 1;
-    netsuke.add(sealMesh);
-
-    const holeMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 2.5, 32),
-      holeMaterial
-    );
-    holeMesh.rotation.x = Math.PI / 2;
-    netsuke.add(holeMesh);
-
-    scene.add(netsuke);
-
-    /* ── Lighting ── */
-    const ambient = new THREE.AmbientLight(0xFFFFFF, 0.6);
-    scene.add(ambient);
-
-    const keyLight = new THREE.DirectionalLight(0xFFF8F0, 1.2);
-    keyLight.position.set(2, 3, 2);
-    keyLight.castShadow = false;
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xE8E0D8, 0.5);
-    fillLight.position.set(-1.5, 1, -1.5);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0x263B68, 0.3);
-    rimLight.position.set(0, -2, -2);
-    scene.add(rimLight);
-
-    const rimLight2 = new THREE.DirectionalLight(0xE8DCC8, 0.4);
-    rimLight2.position.set(1.5, -1.5, 1.5);
-    scene.add(rimLight2);
-
-    /* ── Environment ── */
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    pmremGenerator.compileEquirectangularShader();
-
-    const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x000000);
-
-    const panelMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color().setRGB(2.5, 2.4, 2.2),
-      side: THREE.DoubleSide,
-      toneMapped: false
-    });
-
-    const panels = [
-      { size: [0.15, 8], position: [-4.5, 0.3, 0.5], rotation: [0, Math.PI / 2, 0] },
-      { size: [7, 0.2], position: [0, 4.2, 0], rotation: [Math.PI / 2, 0, 0] },
-      { size: [0.6, 5], position: [1.5, 0, -4.5], rotation: [0, 0, 0] },
-    ];
-
-    panels.forEach(({ size, position, rotation }) => {
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size), panelMat);
-      panel.position.set(...position);
-      panel.rotation.set(...rotation);
-      envScene.add(panel);
-    });
-
-    const softPanelMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color().setRGB(0.2, 0.22, 0.28),
-      side: THREE.DoubleSide,
-      toneMapped: false
-    });
-    const softPanel = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), softPanelMat);
-    softPanel.position.set(0, 0.3, 5);
-    envScene.add(softPanel);
-
-    const envMap = pmremGenerator.fromScene(envScene, 0.02).texture;
-    scene.environment = envMap;
-    bodyMaterial.envMap = envMap;
-    bodyMaterial.envMapIntensity = 0.8;
-    indigoMaterial.envMap = envMap;
-    indigoMaterial.envMapIntensity = 0.6;
-    vermilionMaterial.envMap = envMap;
-    vermilionMaterial.envMapIntensity = 0.4;
-
-    envScene.traverse(obj => obj.geometry?.dispose());
-    panelMat.dispose();
-    softPanelMat.dispose();
-    pmremGenerator.dispose();
-
-    /* ── Animation ── */
-    let targetRotationY = 0;
-    let targetRotationX = 0;
-    let currentRotationY = 0;
-    let currentRotationX = 0;
-    let mouseX = 0;
-    let mouseY = 0;
-    let scrollProgress = 0;
-
-    function animate() {
-      requestAnimationFrame(animate);
-
-      if (!prefersReducedMotion) {
-        // Scroll-driven rotation
-        const scrollRotY = scrollProgress * Math.PI * 0.5;
-        const scrollRotX = Math.sin(scrollProgress * Math.PI * 2) * 0.15;
-
-        // Mouse parallax
-        const mouseRotY = mouseX * 0.05;
-        const mouseRotX = mouseY * -0.03;
-
-        targetRotationY = scrollRotY + mouseRotY;
-        targetRotationX = scrollRotX + mouseRotX;
-
-        currentRotationY = lerp(currentRotationY, targetRotationY, 0.05);
-        currentRotationX = lerp(currentRotationX, targetRotationX, 0.05);
-
-        netsuke.rotation.y = currentRotationY;
-        netsuke.rotation.x = currentRotationX;
-
-        // Subtle float
-        netsuke.position.y = Math.sin(performance.now() * 0.0008) * 0.02;
-      }
-
-      renderer.render(scene, camera);
-    }
-
-    /* ── Resize ── */
-    function onResize() {
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
-    }
-
-    window.addEventListener("resize", onResize);
-
-    /* ── Mouse parallax ── */
-    canvas.addEventListener("mousemove", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      mouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    });
-
-    canvas.addEventListener("mouseleave", () => {
-      mouseX = 0;
-      mouseY = 0;
-    });
-
-    /* ── Scroll progress ── */
-    window.addEventListener("scroll", () => {
-      const hero = document.getElementById("inicio");
-      if (hero) {
-        const rect = hero.getBoundingClientRect();
-        const vh = window.innerHeight;
-        scrollProgress = clamp(-rect.top / Math.max(rect.height, vh));
-      }
-    }, { passive: true });
-
-    /* ── Start ── */
-    canvas.classList.add("loaded");
-    if (fallback) fallback.style.opacity = "0";
-
-    animate();
-
-    /* Cleanup on unload */
-    window.addEventListener("beforeunload", () => {
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", arguments.callee);
-      renderer.dispose();
-      geometry.dispose();
-      bodyMaterial.dispose();
-      indigoMaterial.dispose();
-      vermilionMaterial.dispose();
-      holeMaterial.dispose();
-      envMap.dispose();
-    }, { once: true });
-
-  } catch (err) {
-    console.warn("Netsuke 3D failed to initialize:", err);
-    canvas.style.display = "none";
-    if (fallback) fallback.style.opacity = "1";
-  }
 }
 
 /* ================================================================
@@ -1723,7 +1420,8 @@ function initStudio() {
 
 document.addEventListener("DOMContentLoaded", () => {
   setupAllCarousels();
-  initNetsuke();
+  // Keep the illustrated dragon visible as the hero artwork. The previous
+  // procedural pebble render read as a single oversized eye at this scale.
   initStudio();
 });
 
