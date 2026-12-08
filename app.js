@@ -446,7 +446,7 @@ const DEFAULT_STUDIO_CONFIG = {
     contactLead: "Disponível para posições estratégicas de frontend, engenharia criativa, design engineering e desenvolvimento de produtos ambiciosos. Tem um projeto ou desafio à altura?"
   },
   artworks: {
-    heroImg: "assets/ukiyo-e/dragon-hero.jpg",
+    heroImg: "assets/ukiyo-e/samurai-hero.jpg",
     manifestoImg: "assets/ukiyo-e/oni-samurai.jpg",
     contactImg: "assets/ukiyo-e/tiger-botanical.jpg"
   },
@@ -1134,7 +1134,7 @@ function initStudio() {
     projectsListEl.innerHTML = "";
 
     currentConfig.projects.forEach(p => {
-      const firstMedia = p.media?.[0]?.src || "assets/ukiyo-e/dragon-hero.jpg";
+      const firstMedia = p.media?.[0]?.src || "assets/ukiyo-e/samurai-hero.jpg";
       const row = document.createElement("div");
       row.className = "studio-project-row";
       row.innerHTML = `
